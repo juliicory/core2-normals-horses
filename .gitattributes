@@ -1,0 +1,6 @@
+# Normalize line endings
+* text=auto
+
+# Shell scripts must stay LF on all platforms
+*.sh text eol=lf
+*.py text eol=lf

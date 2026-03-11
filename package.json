@@ -1,0 +1,17 @@
+{
+  "name": "core2-normals-horses",
+  "version": "1.0.0",
+  "description": "A basic Electron app with separate HTML, CSS, and JS files.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^40.8.0"
+  },
+  "dependencies": {
+    "dotenv": "^17.3.1",
+    "onnxruntime-node": "^1.24.3",
+    "three": "^0.183.2"
+  }
+}
