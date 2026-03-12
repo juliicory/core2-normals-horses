@@ -5,21 +5,32 @@ import sys
 import os
 import subprocess
 
-# ── Auto-install if missing ────────────────────────────────────────────────────
+# ── Auto-install diffusers if missing ─────────────────────────────────────────
 try:
     from diffusers import MarigoldNormalsPipeline
 except ImportError:
     print("Installing dependencies...", file=sys.stderr)
     subprocess.check_call([
         sys.executable, "-m", "pip", "install",
-        "diffusers", "transformers", "accelerate",
-        "torch", "torchvision", "pillow"
+        "diffusers", "transformers", "accelerate", "pillow"
     ])
     from diffusers import MarigoldNormalsPipeline
 
 import torch
 import numpy as np
 from PIL import Image
+
+
+def _best_device():
+    """Return the best available device: cuda > directml > cpu."""
+    if torch.cuda.is_available():
+        return "cuda"
+    try:
+        import torch_directml
+        return torch_directml.device()
+    except ImportError:
+        pass
+    return "cpu"
 
 
 def main():
@@ -30,14 +41,16 @@ def main():
     input_path  = sys.argv[1]
     output_path = sys.argv[2]
 
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    dtype  = torch.float16 if device == "cuda" else torch.float32
+    device = _best_device()
+    on_gpu  = str(device) not in ("cpu",)
+    dtype  = torch.float16 if on_gpu else torch.float32
 
-    print(f"Loading Marigold normals pipeline on {device}...", file=sys.stderr)
+    print(f"Loading Marigold LCM normals pipeline on {device} ({dtype})...", file=sys.stderr)
 
     pipe = MarigoldNormalsPipeline.from_pretrained(
-        "prs-eth/marigold-normals-v0-1",
+        "prs-eth/marigold-normals-lcm-v0-1",
         torch_dtype=dtype,
+        variant="fp16" if dtype == torch.float16 else None,
     ).to(device)
 
     print("Running inference...", file=sys.stderr)
@@ -45,7 +58,7 @@ def main():
     image = Image.open(input_path).convert("RGB")
 
     with torch.no_grad():
-        result = pipe(image)
+        result = pipe(image, num_inference_steps=1, ensemble_size=1)
 
     # result.prediction: numpy (1, H, W, 3), values in [-1, 1]
     # Convert to standard OpenGL normal map: R=+X, G=+Y, B=+Z in [0, 255]

@@ -1,14 +1,439 @@
+*, *::before, *::after { box-sizing: border-box; }
+
 body {
-  font-family: Arial, sans-serif;
-  background: #f0f0f0;
   margin: 0;
-  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: row;
+  height: 100vh;
+  background: #1a1a1a;
+  color: #e0e0e0;
+  font-family: sans-serif;
+  font-size: 13px;
+}
+
+/* ── Sidebar ─────────────────────────────────────────────────────────── */
+#sidebar {
+  width: 280px;
+  min-width: 280px;
+  height: 100vh;
+  overflow-y: auto;
+  background: #242424;
+  border-right: 1px solid #3a3a3a;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  gap: 14px;
+}
+
+#sidebar h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Drop zone */
+#drop-zone {
+  border: 2px dashed #555;
+  border-radius: 6px;
+  height: 200px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100vh;
+  gap: 10px;
+  color: #888;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  text-align: center;
+  padding: 12px;
 }
-h1 {
-  color: #333;
+
+#drop-zone.drag-over {
+  border-color: #7aa;
+  background: #2a3535;
+  color: #aee;
 }
+
+#drop-zone span {
+  font-size: 13px;
+}
+
+#browse-btn {
+  padding: 4px 14px;
+  background: #3a3a3a;
+  border: 1px solid #555;
+  border-radius: 4px;
+  color: #ccc;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+#browse-btn:hover { background: #484848; }
+
+#file-input { display: none; }
+
+/* Preview boxes */
+#preview-area {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+}
+
+.preview-box {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.preview-box span {
+  font-size: 11px;
+  color: #888;
+}
+
+.preview-box img {
+  width: 100%;
+  height: 110px;
+  object-fit: contain;
+  background: #1a1a1a;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+}
+
+#nm-preview-box {
+  cursor: pointer;
+  border: 1px dashed transparent;
+  border-radius: 4px;
+  transition: border-color 0.15s, background 0.15s;
+  padding: 3px;
+}
+
+#nm-preview-box.drag-over {
+  border-color: #7aa;
+  background: #1e2e2e;
+}
+
+#nm-browse-btn {
+  padding: 3px 8px;
+  background: #3a3a3a;
+  border: 1px solid #555;
+  border-radius: 4px;
+  color: #aaa;
+  cursor: pointer;
+  font-size: 10px;
+  margin-top: 2px;
+}
+
+#nm-browse-btn:hover { background: #484848; color: #fff; }
+
+#nm-file-input { display: none; }
+
+/* Controls */
+#generate-btn {
+  width: 100%;
+  padding: 8px;
+  background: #4a7a6a;
+  border: none;
+  border-radius: 5px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+#generate-btn:hover:not(:disabled) { background: #5a9a85; }
+
+#generate-btn:disabled {
+  background: #333;
+  color: #555;
+  cursor: not-allowed;
+}
+
+#marigold-btn {
+  width: 100%;
+  padding: 8px;
+  background: #5a4a7a;
+  border: none;
+  border-radius: 5px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+#marigold-btn:hover:not(:disabled) { background: #7a6aaa; }
+
+#marigold-btn:disabled {
+  background: #333;
+  color: #555;
+  cursor: not-allowed;
+}
+
+.slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.slider-group label {
+  font-size: 12px;
+  color: #aaa;
+}
+
+#normal-scale-slider {
+  width: 100%;
+  accent-color: #5a9a85;
+}
+
+/* ── Dynamic light cards ────────────────────────────────────────────── */
+#add-light-btn {
+  width: 100%;
+  padding: 7px;
+  background: #3a3a3a;
+  border: 1px dashed #666;
+  border-radius: 5px;
+  color: #aaa;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+#add-light-btn:hover { background: #484848; color: #fff; }
+
+#light-util-btns {
+  display: flex;
+  gap: 6px;
+}
+
+#light-util-btns button {
+  flex: 1;
+  padding: 6px 0;
+  background: #3a3a3a;
+  border: 1px solid #555;
+  border-radius: 5px;
+  color: #aaa;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+#light-util-btns button:hover { background: #484848; color: #fff; }
+
+#lights-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.light-card {
+  background: #2a2a2a;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lc-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lc-header input[type="color"] {
+  width: 28px;
+  height: 20px;
+  border: 1px solid #555;
+  border-radius: 3px;
+  background: none;
+  cursor: pointer;
+  padding: 1px;
+  flex-shrink: 0;
+}
+
+.lc-label {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 600;
+  color: #bbb;
+}
+
+.lc-delete {
+  background: none;
+  border: none;
+  color: #555;
+  cursor: pointer;
+  font-size: 13px;
+  padding: 2px 5px;
+  border-radius: 3px;
+  line-height: 1;
+}
+
+.lc-delete:hover { color: #e88; background: #3a2828; }
+
+.lc-xy-display {
+  font-size: 11px;
+  color: #666;
+  text-align: center;
+  letter-spacing: 0.03em;
+}
+
+/* Light handle — draggable circle overlay in the viewport */
+.light-handle {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  pointer-events: all;
+  filter: drop-shadow(0 0 6px var(--lc, #fff)) drop-shadow(0 0 2px #000);
+  transition: filter 0.15s;
+}
+
+.light-handle:hover {
+  filter: drop-shadow(0 0 10px var(--lc, #fff)) drop-shadow(0 0 3px #000);
+}
+
+.light-handle.dragging {
+  cursor: grabbing;
+  filter: drop-shadow(0 0 14px var(--lc, #fff)) drop-shadow(0 0 4px #000);
+}
+
+.lc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lc-row label {
+  font-size: 11px;
+  color: #777;
+  width: 20px;
+  flex-shrink: 0;
+}
+
+.lc-row input[type="range"] {
+  flex: 1;
+  accent-color: #7aaccc;
+}
+
+.lc-val {
+  font-size: 10px;
+  color: #666;
+  width: 32px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+/* Status bar */
+#status-bar {
+  margin-top: auto;
+  padding: 6px 8px;
+  background: #1a1a1a;
+  border: 1px solid #3a3a3a;
+  border-radius: 4px;
+  color: #888;
+  font-size: 11px;
+  min-height: 28px;
+}
+
+/* ── Viewport ────────────────────────────────────────────────────────── */
+#viewport {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+}
+
+canvas { display: block; }
+
+/* ── Save button (top-right of viewport) ───────────────────────────── */
+#save-btn-wrap {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+#save-btn {
+  padding: 6px 14px;
+  background: #2e2e2e;
+  border: 1px solid #555;
+  border-radius: 5px;
+  color: #ccc;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  letter-spacing: 0.03em;
+}
+
+#save-btn:hover { background: #3e3e3e; color: #fff; }
+
+#save-menu {
+  margin-top: 4px;
+  background: #2a2a2a;
+  border: 1px solid #555;
+  border-radius: 5px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+#save-menu.hidden { display: none; }
+
+#save-menu button {
+  padding: 8px 18px;
+  background: none;
+  border: none;
+  color: #ccc;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s, color 0.12s;
+}
+
+#save-menu button:hover { background: #3a3a3a; color: #fff; }
+
+/* ── Zoom controls (bottom-right of viewport) ──────────────────────── */
+#zoom-controls {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#zoom-controls button {
+  width: 32px;
+  height: 32px;
+  background: #2e2e2e;
+  border: 1px solid #555;
+  border-radius: 5px;
+  color: #ccc;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background 0.15s, color 0.15s;
+}
+
+#zoom-controls button:hover { background: #3e3e3e; color: #fff; }

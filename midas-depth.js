@@ -1,43 +1,42 @@
-// Runs in the Electron main process (Node.js).
-// Supports MiDaS v3.1 (DPT models) and v2.1 small, selected by which file exists.
+// Depth estimation using ZoeDepth's DPT backbone (ONNX, main process only).
 //
-// model-large.onnx  →  DPT model (e.g. dpt_beit_large_512.onnx from MiDaS-master/weights)
-//                       Normalization: mean/std = [0.5, 0.5, 0.5]  (per model_loader.py)
-//                       Input resolution: 512×512
+// Model:  assets/models/zoedepth.onnx
+//   Exported from model.core.core (the raw DPT encoder-decoder inside ZoeDepth).
+//   Generate it once with:  python scripts/export-zoedepth.py
 //
-// model-small.onnx  →  MiDaS v2.1 small (fallback, already in repo)
-//                       Normalization: ImageNet mean/std
-//                       Input resolution: 256×256
+// Input:  384×384, CHW float32, normalised with mean=std=0.5
+//         i.e. pixel = (rgb_0_1 - 0.5) / 0.5  →  range [-1, 1]
+//
+// Output: 384×384 inverse-depth map (higher = closer).
+//         We resize back to the original image resolution and normalise to [0,1].
 
 const ort  = require('onnxruntime-node');
 const path = require('path');
 const fs   = require('fs');
 
-const MODEL_LARGE = path.join(__dirname, 'model-large.onnx');
-const MODEL_SMALL = path.join(__dirname, 'model-small.onnx');
+const MODEL_PATH = path.join(__dirname, 'assets', 'models', 'zoedepth.onnx');
+const MODEL_SIZE = 384;           // fixed input resolution used at export time
+const MEAN       = [0.5, 0.5, 0.5];
+const STD        = [0.5, 0.5, 0.5];
 
-const USE_LARGE  = fs.existsSync(MODEL_LARGE);
-const MODEL_PATH = USE_LARGE ? MODEL_LARGE : MODEL_SMALL;
-const MODEL_SIZE = USE_LARGE ? 512 : 256;
-
-// Normalization per MiDaS model_loader.py:
-//   DPT models (dpt_*):    mean = std = 0.5
-//   MiDaS v2.1 (midas_*):  ImageNet stats
-const MEAN = USE_LARGE ? [0.5, 0.5, 0.5]             : [0.485, 0.456, 0.406];
-const STD  = USE_LARGE ? [0.5, 0.5, 0.5]             : [0.229, 0.224, 0.225];
-
-// Lazy-loaded session — created once and reused.
+// Lazy-loaded session — created once and reused across calls.
 let _session = null;
 
 async function _getSession() {
   if (!_session) {
-    console.log('[MiDaS] Loading model:', MODEL_PATH, `(${MODEL_SIZE}×${MODEL_SIZE})`);
+    if (!fs.existsSync(MODEL_PATH)) {
+      throw new Error(
+        `ZoeDepth model not found at ${MODEL_PATH}.\n` +
+        `Run:  python scripts/export-zoedepth.py`
+      );
+    }
+    console.log('[ZoeDepth] Loading model:', MODEL_PATH);
     _session = await ort.InferenceSession.create(MODEL_PATH);
   }
   return _session;
 }
 
-// Bilinear resize for a flat Float32Array in HWC layout (channels last).
+// Bilinear resize — Float32Array in HWC layout (channels last).
 function _bilinearResize(src, srcW, srcH, dstW, dstH, channels) {
   const dst    = new Float32Array(dstW * dstH * channels);
   const xScale = srcW / dstW;
@@ -51,8 +50,8 @@ function _bilinearResize(src, srcW, srcH, dstW, dstH, channels) {
       const y0 = Math.max(0, Math.floor(sy));
       const x1 = Math.min(srcW - 1, x0 + 1);
       const y1 = Math.min(srcH - 1, y0 + 1);
-      const fx = sx - x0;
-      const fy = sy - y0;
+      const fx  = sx - x0;
+      const fy  = sy - y0;
 
       for (let c = 0; c < channels; c++) {
         const v00 = src[(y0 * srcW + x0) * channels + c];
@@ -70,12 +69,12 @@ function _bilinearResize(src, srcW, srcH, dstW, dstH, channels) {
   return dst;
 }
 
-// rgbFloat32 — Float32Array of HWC RGB pixels, each channel normalised 0-1.
-// Returns Float32Array of length width*height, values 0-1 where 1 = closest.
-async function runMidasDepth(rgbFloat32, width, height) {
+// rgbFloat32 — Float32Array HWC, each channel in [0, 1].
+// Returns Float32Array length width*height, values [0, 1] where 1 = closest.
+async function runDepth(rgbFloat32, width, height) {
   const session = await _getSession();
 
-  // ── Resize input to model resolution ─────────────────────────────────────
+  // ── Resize to model input resolution ─────────────────────────────────────
   const resized = _bilinearResize(rgbFloat32, width, height, MODEL_SIZE, MODEL_SIZE, 3);
 
   // ── Normalise and convert HWC → CHW ──────────────────────────────────────
@@ -95,19 +94,18 @@ async function runMidasDepth(rgbFloat32, width, height) {
   const outputName = session.outputNames[0];
   const tensor = new ort.Tensor('float32', chw, [1, 3, MODEL_SIZE, MODEL_SIZE]);
   const result = await session.run({ [inputName]: tensor });
-  const raw    = result[outputName].data;  // Float32Array, shape [1,H,W] or [H,W]
+  const raw    = result[outputName].data;  // Float32Array, shape [H,W] or [1,H,W]
 
-  // Extract the MODEL_SIZE² depth values (handles both [H,W] and [1,H,W]).
+  // Extract MODEL_SIZE² depth values (handles both [H,W] and [1,H,W] shapes).
   const N = MODEL_SIZE * MODEL_SIZE;
   const depthModel = new Float32Array(N);
   const offset = raw.length - N;
   for (let i = 0; i < N; i++) depthModel[i] = raw[offset + i];
 
-  // ── Resize depth back to original dimensions (single channel) ────────────
+  // ── Resize depth map back to original image dimensions ────────────────────
   const depthFull = _bilinearResize(depthModel, MODEL_SIZE, MODEL_SIZE, width, height, 1);
 
-  // ── Normalise to 0-1 ─────────────────────────────────────────────────────
-  // MiDaS outputs inverse depth: higher value = closer to camera.
+  // ── Normalise to [0, 1] ───────────────────────────────────────────────────
   let min = Infinity, max = -Infinity;
   for (let i = 0; i < depthFull.length; i++) {
     if (depthFull[i] < min) min = depthFull[i];
@@ -122,4 +120,4 @@ async function runMidasDepth(rgbFloat32, width, height) {
   return normalized;
 }
 
-module.exports = { runMidasDepth };
+module.exports = { runDepth };
